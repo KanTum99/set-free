@@ -180,6 +180,36 @@ On Windows, the easiest path is the desktop app from the **[Microsoft Store](htt
 
 Everything else — Docker Compose, local development, declarative startup config, production builds, LAN access, and backups — is in **[docs/en/install/01-install.md](docs/en/install/01-install.md)**.
 
+## Full Automated Setup (OMP + FreeLLMAPI) — **This Repo Only**
+
+This repository adds a single command that installs everything needed to run **Oh-My-OpenAgent (OMP)** backed by **FreeLLMAPI** on a fresh machine (Termux on Android or standard Linux) in one go.
+
+```bash
+npx @kt-787/freellmapi@0.8.9 setup-full
+```
+
+**What it does (in order):**
+
+1. **Proot-Distro + Ubuntu** — On Termux, installs `proot-distro` and an Ubuntu container; on standard Linux this step is skipped.
+2. **FreeLLMAPI** — Clones the project, runs `npm install` and `npm run build` (server + client + CLI).
+3. **OMP (Oh-My-OpenAgent)** — Installs the `omo` CLI globally.
+4. **Wires them together** — Writes `/root/.omp/omo.jsonc` with `model_profile: "freellmapi/auto"` so every OMP agent category (explore, architect, deep-high, quick, etc.) routes through your local FreeLLMAPI gateway.
+
+**Requirements:** Node.js ≥ 20, internet connection. No root needed.
+
+**After it finishes:**
+
+```bash
+cd ~/freellmapi
+npm run dev        # Start server + dashboard (http://localhost:3001)
+# or
+omo                # Run OMP agent directly in terminal
+```
+
+> This command exists **only in this fork** (`KanTum99/set-free`). The upstream FreeLLMAPI repo does not include the `setup-full` command or the OMP integration config.
+
+---
+
 ## Desktop app
 
 A native menu-bar app lives in [`desktop/`](./desktop): the entire router + dashboard running locally from your tray, with a glass popover showing live request stats.
