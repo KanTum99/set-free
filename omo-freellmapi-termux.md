@@ -1,125 +1,286 @@
-# omo + FreeLLMAPI บน Termux (Fresh Install)
+# OMP + FreeLLMAPI on Termux — Complete Setup Guide
 
-คำแนะนำสำหรับการติดตั้งและใช้งาน **Oh-My-OpenAgent (omo)** ร่วมกับ **FreeLLMAPI** บนสภาพแวดล้อม **Termux** เริ่มต้นใหม่
+One command installs everything: **Oh-My-OpenAgent (OMP)** backed by **FreeLLMAPI** on Termux (Android).
 
-## 📋 เตรียมพร้อมก่อนติดตั้ง
+---
+
+## Prerequisites
+
+- **Termux** (from F-Droid or GitHub, not Play Store)
+- **Storage permission**: `termux-setup-storage`
+- **Internet connection**
+- **No root required**
+
+---
+
+## Quick Start
 
 ```bash
-# อัปเดต Termux และติดตั้งพื้นฐาน
-pkg update && pkg upgrade -y
-pkg install proot-distro git curl nodejs -y
+# One command — does everything
+npx @kt-787/freellmapi@0.8.10 setup full
 ```
 
-## 🏗️ ขั้นตอนติดตั้งครบวงจร
+**That's it.** The command handles:
+1. Node.js ≥ 20 installation
+2. `proot-distro` + Ubuntu container
+3. FreeLLMAPI clone, install, build
+4. OMP (`omo`) global install
+5. Config wiring (`~/.omp/omo.jsonc`)
+6. API key generation
+7. Server startup (port 3001)
+8. Verification
 
-### 1. ติดตั้ง Ubuntu ผ่าน Proot-distro
+---
+
+## What Happens Step by Step
+
+| Step | Command | Purpose |
+|------|---------|---------|
+| 1 | `pkg update && pkg install nodejs-lts` | Install Node.js 20+ |
+| 2 | `pkg install proot-distro && proot-distro install ubuntu` | Ubuntu in Termux |
+| 3 | `git clone https://github.com/KanTum99/set-free.git ~/freellmapi` | Clone fork |
+| 4 | `cd ~/freellmapi && npm install && npm run build` | Build all packages |
+| 5 | `npm install -g oh-my-openagent` | Install `omo` CLI |
+| 6 | Write `~/.omp/omo.jsonc` | Set `model_profile: "freellmapi/auto"` |
+| 7 | Generate `freellmapi-<hex>` key | Unified API key |
+| 8 | `npm run dev -w server &` | Start gateway on :3001 |
+| 9 | `omo --version && curl /v1/models` | Verify |
+
+---
+
+## After Installation
+
 ```bash
-proot-distro install ubuntu
+# Enter Ubuntu (where server runs)
+proot-distro login ubuntu
+
+# Inside Ubuntu — start dashboard
+cd ~/freellmapi
+npm run dev
+# Dashboard: http://localhost:3001
+
+# Or run OMP agent directly
+omo
 ```
 
-### 2. โคลนโปรเจกต์ FreeLLMAPI
-```bash
-git clone https://github.com/KanTum99/set-free.git
-cd set-free
+> **Tip:** Add alias to `~/.bashrc` or `~/.zshrc`:
+> ```bash
+> alias fl='proot-distro login ubuntu -- cd ~/freellmapi && npm run dev'
+> alias omo='proot-distro login ubuntu -- omo'
+> ```
+
+---
+
+## Directory Structure
+
+```
+~/
+├── freellmapi/           # FreeLLMAPI source (cloned)
+│   ├── server/           # Express API gateway
+│   ├── client/           # React dashboard
+│   ├── cli/              # This CLI
+│   └── ...
+├── .omp/                 # OMP config
+│   ├── omo.jsonc         # Model profile wiring
+│   ├── agent/            # Agent configs (models.json, config.yml)
+│   └── ...
+└── .local/bin/omo        # OMP binary
 ```
 
-### 3. ติดตั้ง dependencies และ Build
-```bash
-npm install
-npm run build
-```
+---
 
-### 4. ติดตั้ง OMP (Oh-My-OpenAgent)
-```bash
-npm install -g oh-my-openagent
-# หรือ
-npx omp
-```
+## Configuration Files
 
-### 5. ตั้งค่าคอนฟิก omo ให้กับ freellmapi
-```bash
-# สร้างโฟลเดอร์ config
-mkdir -p /root/.omp
+### `~/.omp/omo.jsonc` (written by setup)
 
-# สร้างไฟล์ omo.jsonc ที่มีโปรไฟล์ freellmapi/auto
-cat > /root/.omp/omo.jsonc << 'EOF'
+```jsonc
 {
-  "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json",
-  "model_profile": "freellmapi/auto",
-  "categories": {
-    "explore": { "model": "freellmapi/auto" },
-    "librarian": { "model": "freellmapi/auto" },
-    "plan-consultant": { "model": "freellmapi/auto" },
-    "plan-reviewer": { "model": "freellmapi/auto" },
-    "architect": { "model": "freellmapi/auto" },
-    "artistry": { "model": "freellmapi/auto" },
-    "deep-high": { "model": "freellmapi/auto" },
-    "deep-low": { "model": "freellmapi/auto" },
-    "quick": { "model": "freellmapi/auto" },
-    "ultrabrain": { "model": "freellmapi/auto" },
-    "unspecified-high": { "model": "freellmapi/auto" },
-    "unspecified-low": { "model": "freellmapi/auto" },
-    "visual-engineering": { "model": "freellmapi/auto" },
-    "writing": { "model": "freellmapi/auto" }
+  "[native]": {
+    "model_profile": "freellmapi/auto",
+    "agents": {
+      "explore": { "model": "freellmapi/auto" },
+      "librarian": { "model": "freellmapi/auto" },
+      "plan-consultant": { "model": "freellmapi/auto" },
+      "plan-reviewer": { "model": "freellmapi/auto" }
+    },
+    "categories": {
+      "architect": { "model": "freellmapi/auto" },
+      "artistry": { "model": "freellmapi/auto" },
+      "deep-high": { "model": "freellmapi/auto" },
+      "deep-low": { "model": "freellmapi/auto" },
+      "quick": { "model": "freellmapi/auto" },
+      "ultrabrain": { "model": "freellmapi/auto" },
+      "unspecified-high": { "model": "freellmapi/auto" },
+      "unspecified-low": { "model": "freellmapi/auto" },
+      "visual-engineering": { "model": "freellmapi/auto" },
+      "writing": { "model": "freellmapi/auto" }
+    }
   },
+  "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json",
   "_migrations": [
     "2026-07-opencode-config-unification",
     "2026-08-reasoning-unification",
     "2026-09-opencode-routing-notice"
   ]
 }
-EOF
-
-# คัดลอกไปที่ /root/.omo/ เพื่อความสะดวก
-mkdir -p /root/.omo
-cp /root/.omp/omo.jsonc /root/.omo/omo.jsonc
 ```
 
-## 🚀 ใช้งานหลังติดตั้ง
+### `~/.omp/agent/config.yml` (created by OMP)
 
-### รัน omo แบบง่าย
+```yaml
+defaultProvider: freellmapi
+defaultModel: auto
+composer:
+  shape: box
+colorBlindMode: true
+update:
+  auto: true
+setupVersion: 3
+modelRoles:
+  plan: freellmapi/gemini-3.8-flash
+  slow: freellmapi/deepseek-v4.1-flash-1017
+```
+
+### `~/.omp/agent/models.json` (FreeLLMAPI provider)
+
+```json
+{
+  "providers": {
+    "freellmapi": {
+      "name": "FreeLLMAPI",
+      "baseUrl": "http://localhost:3001/v1",
+      "api": "openai-completions",
+      "apiKey": "freellmapi-<generated-hex>",
+      "headers": { "User-Agent": "pi-coding-agent" },
+      "models": [ { "id": "auto", "name": "Auto (router picks best)", ... }, ... ]
+    }
+  }
+}
+```
+
+---
+
+## Other Modes
+
+| Command | Use Case |
+|---------|----------|
+| `npx @kt-787/freellmapi@0.8.10 setup freellmapi` | Gateway only — prints agent configs |
+| `npx @kt-787/freellmapi@0.8.10 setup agent --url http://host:3001/v1` | Config agents for remote gateway |
+| `npx @kt-787/freellmapi@0.8.10 setup connect` | Wire existing gateway + agents |
+| `npx @kt-787/freellmapi@0.8.10 setup full --dry-run` | Preview without changes |
+
+---
+
+## Global Options
+
 ```bash
-omo
+--url <url>              # Gateway URL (default: http://localhost:3001/v1)
+--api-key <key>          # API key (auto-generate)
+--profile <name>         # OMP profile (default: freellmapi/auto)
+--model <id>             # Default model (default: auto)
+--omp-dir <path>         # OMP config dir (default: ~/.omp)
+--freellmapi-dir <path>  # FreeLLMAPI dir (default: ~/freellmapi)
+--force                  # Overwrite configs
+--verbose                # Debug output
+--non-interactive        # Fail instead of prompt
+--dry-run                # Print plan only
 ```
 
-### หรือรันพร้อม FreeLLMAPI server
+---
+
+## Troubleshooting
+
+### "Cannot run 'pkg' command as root"
 ```bash
-# เริ่ม server (ทำครั้งเดียว)
-npm run dev
-
-# ใช้ omo
-omo
+# Don't run as root — use regular Termux user
 ```
 
-### ตรวจสอบการทำงาน
+### Server not starting
 ```bash
-# ตรวจสอบ omo version
-omo --version
+# Check logs
+cd ~/freellmapi
+cat server.log
 
-# ตรวจสอบ FreeLLMAPI models
-curl http://localhost:3001/v1/models
+# Manual start
+npm run dev -w server
 ```
 
-## 💡 ทิปสั้นๆ
+### OMP not found after install
+```bash
+# Add to PATH
+export PATH="$HOME/.local/bin:$PATH"
+# Or relogin
+```
 
-- **ครั้งแรก**: รัน `npx freellmapi setup-full` จะติดตั้งครบ (Node, Proot, Ubuntu, FreeLLMAPI, OMP)
-- **ครั้งต่อไป**: รัน `omo` ได้ทันที (เพราะ config ไว้แล้ว)
-- **เปลี่ยนโปรไฟล์**: แก้ไข `/root/.omp/omo.jsonc` ปรับ `model_profile` ตามต้องการ
-- **ลบและติดตั้งใหม่**: 
-  ```bash
-  rm -rf /root/.omp /root/.omo
-  npx freellmapi setup-full
-  ```
+### Port 3001 already in use
+```bash
+# Kill existing
+pkill -f "npm run dev"
+# Or change port in setup
+npx @kt-787/freellmapi@0.8.10 setup full --url http://localhost:3002/v1
+```
 
-## 🛠️ คำสั่งด่วน (Quick Commands)
+---
+
+## Updating
 
 ```bash
-# ติดตั้งใหม่ทั้งหมด (Fresh Termux)
-npx freellmapi setup-full
+# Update FreeLLMAPI
+cd ~/freellmapi
+git pull
+npm install
+npm run build
 
-# ใช้ omo เฉยๆ (หลังตั้งค่าแล้ว)
-omo
-
-# ตั้งค่าโปรไฟล์ใหม่
-npx freellmapi setup-full --profile auto
+# Update OMP
+npm update -g oh-my-openagent
 ```
+
+---
+
+## Uninstall
+
+```bash
+# Remove FreeLLMAPI
+rm -rf ~/freellmapi
+
+# Remove OMP
+npm uninstall -g oh-my-openagent
+rm -rf ~/.omp
+
+# Remove proot-distro Ubuntu
+proot-distro remove ubuntu
+pkg uninstall proot-distro
+```
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                      Termux (Android)                        │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │                  proot-distro Ubuntu                 │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  │   │
+│  │  │  FreeLLMAPI │  │    OMP      │  │  Providers │  │   │
+│  │  │  (Gateway)  │←▶│  (omo CLI)  │←▶│  (34 free) │  │   │
+│  │  │  :3001/v1   │  │  freellmapi │  │  (catalog) │  │   │
+│  │  └─────────────┘  └─────────────┘  └────────────┘  │   │
+│  └─────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Repository
+
+- **This fork:** https://github.com/KanTum99/set-free
+- **Upstream:** https://github.com/theneusoftware/freellmapi
+- **Package:** `@kt-787/freellmapi` on npm
+- **OMP:** https://github.com/code-yeongyu/oh-my-openagent
+
+---
+
+## License
+
+MIT — Free for any use.

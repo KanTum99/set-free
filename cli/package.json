@@ -1,6 +1,6 @@
 {
   "name": "@kt-787/freellmapi",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "description": "Set up coding agents to use a FreeLLMAPI gateway",
   "license": "MIT",
   "repository": {
