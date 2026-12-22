@@ -13,6 +13,8 @@ import { credentialSyncNote, nodeSqliteOpener, opencodeDbPath, syncOpencodeCrede
 import { parseContextWindow, resolveLaunchModel, type ResolvedModel } from './models.js';
 import { DOCTOR_TOOLS, diagnose, exitCodeFor, formatReport, type ToolReport } from './doctor.js';
 import { keysHelp, runKeys, type KeyCommandOptions } from './keys.js';
+import { runSetupFull } from './setup-full.js';
+import { runSetup, type SetupOptions } from './setup.js';
 import type { CatalogModel, ContextWindowChoice, GenerateContext } from './types.js';
 
 interface CliOptions extends KeyCommandOptions {
@@ -20,6 +22,11 @@ interface CliOptions extends KeyCommandOptions {
   profile: string;
   model?: string;
   contextWindow?: ContextWindowChoice;
+  force?: boolean;
+  verbose?: boolean;
+  nonInteractive?: boolean;
+  ompDir?: string;
+  freellmapiDir?: string;
   /** First option this CLI does not own. The launch commands forward it to
    *  the agent with the other extra arguments; every other command rejects it. */
   unknownOption?: string;
@@ -96,6 +103,18 @@ export function parseArgs(argv: string[]): { command?: string; options: CliOptio
       options.dryRun = true;
       continue;
     }
+    if (arg === '--force') {
+      options.force = true;
+      continue;
+    }
+    if (arg === '--verbose') {
+      options.verbose = true;
+      continue;
+    }
+    if (arg === '--non-interactive') {
+      options.nonInteractive = true;
+      continue;
+    }
     const equals = arg.indexOf('=');
     const flag = equals < 0 ? arg : arg.slice(0, equals);
     const inline = equals < 0 ? undefined : arg.slice(equals + 1);
@@ -104,6 +123,7 @@ export function parseArgs(argv: string[]): { command?: string; options: CliOptio
       flag === '--url' || flag === '--api-key' || flag === '--profile'
       || flag === '--model' || flag === '--timeout' || flag === '--context-window'
       || flag === '--token' || flag === '--key' || flag === '--id'
+      || flag === '--omp-dir' || flag === '--freellmapi-dir'
     ) {
       if (inline === undefined) index += 1;
       if (!value || (inline === undefined && value.startsWith('-'))) {
@@ -122,6 +142,8 @@ export function parseArgs(argv: string[]): { command?: string; options: CliOptio
         }
         options.keyId = Number(value);
       }
+      else if (flag === '--omp-dir') options.ompDir = value;
+      else if (flag === '--freellmapi-dir') options.freellmapiDir = value;
       else options.model = value;
       continue;
     }
@@ -327,6 +349,8 @@ function help(): string {
     '',
     'Commands:',
     ...tools.map(tool => `  ${tool.command.padEnd(17)} ${tool.name}`),
+    '  setup [mode]      Universal installer: full | freellmapi | agent | connect | custom',
+    '  setup-full        Full automated setup: Proot-distro, Ubuntu, FreeLLMAPI & OMP integration',
     '  doctor [tool…]    Check whether a tool\'s requests actually reach this gateway',
     '                    (--timeout MS raises the probe wait on a slow link)',
     '  launch            Run Claude Code with credentials injected into the child environment',
@@ -572,17 +596,43 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     throw new Error(`Unknown option: ${options.unknownOption}`);
   }
   if (command === 'keys') return runKeys(options, () => promptForKey(true));
-  // `doctor` and `keys` take positional arguments, and the launch commands
+  // `doctor`, `keys`, and `setup` take positional arguments, and the launch commands
   // forward them. Every other one rejects them here, BEFORE dispatch —
   // checking after the setup-* branch would let `setup-claude typo` run with
   // the stray word silently ignored, where it used to be an error.
-  if (command !== 'doctor' && !launching && options.args.length) {
+  if (command !== 'doctor' && command !== 'keys' && command !== 'setup' && !launching && options.args.length) {
     throw new Error(`Unknown option: ${options.args[0]}`);
   }
   if (command === 'list') {
     for (const tool of tools) {
       process.stdout.write(`${tool.id}\t${tool.protocol}\t${tool.baseUrlSupport}\n`);
     }
+    return 0;
+  }
+  if (command === 'setup-full') {
+    await runSetupFull();
+    return 0;
+  }
+  if (command === 'setup') {
+    const mode = (options.args[0] as SetupOptions['mode']) || 'full';
+    const validModes = ['full', 'freellmapi', 'agent', 'connect', 'custom'] as const;
+    if (!validModes.includes(mode)) {
+      throw new Error(`Invalid setup mode: ${mode}. Valid: ${validModes.join(', ')}`);
+    }
+    await runSetup({
+      mode,
+      url: options.url ?? 'http://localhost:3001/v1',
+      apiKey: options.apiKey,
+      profile: options.profile,
+      model: options.model ?? 'auto',
+      ompDir: options.ompDir ?? '~/.omp',
+      freellmapiDir: options.freellmapiDir ?? '~/freellmapi',
+      nodeVersion: '20',
+      dryRun: options.dryRun ?? false,
+      force: options.force ?? false,
+      nonInteractive: options.nonInteractive ?? false,
+      verbose: options.verbose ?? false,
+    });
     return 0;
   }
   if (command.startsWith('setup-')) {

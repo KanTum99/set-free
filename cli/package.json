@@ -1,6 +1,6 @@
 {
-  "name": "freellmapi",
-  "version": "0.8.7",
+  "name": "@kt-787/freellmapi",
+  "version": "0.8.9",
   "description": "Set up coding agents to use a FreeLLMAPI gateway",
   "license": "MIT",
   "repository": {
@@ -29,7 +29,9 @@
   },
   "exports": {
     ".": "./dist/index.js",
-    "./tools": "./dist/tools.js"
+    "./tools": "./dist/tools.js",
+    "./setup-full": "./dist/setup-full.js",
+    "./setup": "./dist/setup.js"
   },
   "files": [
     "README.md",
@@ -52,6 +54,10 @@
     "dist/tools.d.ts",
     "dist/types.js",
     "dist/types.d.ts",
+    "dist/setup-full.js",
+    "dist/setup-full.d.ts",
+    "dist/setup.js",
+    "dist/setup.d.ts",
     "tools.json"
   ],
   "scripts": {
